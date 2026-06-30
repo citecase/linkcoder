@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard</title>
+    <!-- Tailwind CSS for rich utilities and layout -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font Family -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <!-- Font Awesome for clean iconography -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f19;
+            color: #f3f4f6;
+            overflow: hidden;
+        }
+        /* Custom smooth cursor blinking animation */
+        @keyframes pulse-cursor {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+        .cursor-active::after {
+            content: '';
+            display: inline-block;
+            width: 12px;
+            height: 2.8rem;
+            background-color: #3b82f6;
+            margin-left: 8px;
+            vertical-align: middle;
+            border-radius: 2px;
+            animation: pulse-cursor 1s infinite;
+            box-shadow: 0 0 8px rgba(59, 130, 246, 0.7);
+        }
+        @media(max-width: 768px) {
+            .cursor-active::after {
+                height: 2rem;
+                width: 8px;
+            }
+        }
+        /* Glassmorphism panel styling */
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        /* Hide scrollbars but keep functionality */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="w-full h-screen flex flex-col items-center justify-center relative select-none" onclick="focusInput()">
+
+    <div class="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-[30%] -left-[20%] w-[80%] h-[80%] rounded-full bg-blue-900/10 blur-[140px]"></div>
+        <div class="absolute -bottom-[20%] -right-[10%] w-[70%] h-[70%] rounded-full bg-violet-900/10 blur-[130px]"></div>
+    </div>
+
+    <input 
+        type="text" 
+        id="hidden-input" 
+        class="absolute opacity-0 pointer-events-none w-1 h-1" 
+        autofocus 
+        autocomplete="off" 
+        autocapitalize="none" 
+        spellcheck="false"
+    >
+
+    <div class="z-10 w-full max-w-4xl px-6 flex flex-col items-center justify-center text-center transition-all duration-300">
+        <!-- Interactive feedback display -->
+        <div class="mb-4 h-6 text-sm text-gray-500 font-medium tracking-widest uppercase transition-opacity duration-300" id="feedback-display">
+            Link Coder
+        </div>
+        
+        <!-- Large screen text parser -->
+        <div 
+            id="display-text" 
+            class="text-4xl md:text-6xl font-light text-slate-100 tracking-tight cursor-active min-h-[4.5rem] break-all max-w-full drop-shadow-md select-text"
+        ></div>
+
+        <!-- Inline Shortcut helper suggestion -->
+        <div id="suggestion-tip" class="mt-6 h-6 text-xs md:text-sm text-gray-500 font-light flex items-center gap-2 opacity-0 transition-opacity duration-300">
+            <!-- Populated dynamically when matching prefix exists -->
+        </div>
+    </div>
+
+    <div class="absolute bottom-6 left-1/2 transform -translate-x-1/2 z-10 flex flex-col items-center gap-3 w-full max-w-xs sm:max-w-md">
+        <!-- Live Quick-tips -->
+        <p class="text-[11px] md:text-xs text-gray-600 tracking-wide font-normal pointer-events-none text-center">
+            Type <span class="text-blue-500/80 font-mono font-medium">settings</span> or press <kbd class="px-1.5 py-0.5 rounded bg-gray-800 border border-gray-700 text-[10px] text-gray-400">Shift + S</kbd> to configure
+        </p>
+
+        <!-- Dynamic Quick Action Pills -->
+        <div class="flex items-center justify-center gap-4 text-xs text-gray-500 mt-1 w-full">
+            <button onclick="openModal(event)" class="hover:text-blue-400 transition-colors flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-900/40 border border-gray-800 hover:border-blue-900/50">
+                <i class="fa-solid fa-sliders"></i> Configurations
+            </button>
+            <span class="text-gray-700">|</span>
+            <button onclick="showGeneralHelp(event)" class="hover:text-emerald-400 transition-colors flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-900/40 border border-gray-800 hover:border-emerald-900/50">
+                <i class="fa-solid fa-circle-question"></i> Help Cheat-sheet
+            </button>
+        </div>
+    </div>
+
+    <div id="settings-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md opacity-0 pointer-events-none transition-opacity duration-300" onclick="closeModalOnOuterClick(event)">
+        <div class="glass-panel w-full max-w-3xl rounded-2xl overflow-hidden shadow-2xl transform scale-95 transition-transform duration-300 flex flex-col max-h-[85vh]">
+            
+            <!-- Modal Header -->
+            <div class="px-6 py-5 border-b border-white/5 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-blue-600/20 flex items-center justify-center text-blue-400">
+                        <i class="fa-solid fa-gear text-sm"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-semibold text-white">Manage Link Bindings</h3>
+                        <p class="text-xs text-gray-400">Add mappings, configure default searching, or import bookmarks</p>
+                    </div>
+                </div>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-white transition-colors p-1.5 hover:bg-white/5 rounded-lg">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Modal Content & Forms -->
+            <div class="p-6 overflow-y-auto no-scrollbar flex-1 space-y-4">
+                
+                <!-- Import/Export & Global engine bar -->
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4 pb-4 border-b border-white/5">
+                    <div class="md:col-span-4">
+                        <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Default Search Engine</label>
+                        <select id="search-engine-select" class="w-full bg-gray-950/80 border border-white/10 rounded-xl px-3 py-2 text-sm text-gray-300 focus:outline-none focus:border-blue-500 transition-all">
+                            <option value="https://www.google.com/search?q=">Google (Default)</option>
+                            <option value="https://duckduckgo.com/?q=">DuckDuckGo</option>
+                            <option value="https://www.bing.com/search?q=">Bing</option>
+                            <option value="https://search.brave.com/search?q=">Brave Search</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-8">
+                        <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Data Operations</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <button onclick="exportShortcuts()" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 text-xs rounded-xl text-gray-300 transition-colors flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-file-export text-slate-400"></i> Export JSON
+                            </button>
+                            <label class="px-3 py-2 bg-gray-800 hover:bg-gray-700 text-xs rounded-xl text-gray-300 transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-center">
+                                <i class="fa-solid fa-file-import text-slate-400"></i> Import JSON
+                                <input type="file" id="import-file" class="hidden" accept=".json" onchange="importShortcuts(event)">
+                            </label>
+                            <label class="px-3 py-2 bg-emerald-950/40 border border-emerald-900/30 hover:bg-emerald-900/30 text-xs rounded-xl text-emerald-400 transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-center" title="Import an HTML bookmarks file exported from Chrome, Firefox, Safari, or Edge">
+                                <i class="fa-solid fa-star"></i> Import Bookmarks
+                                <input type="file" id="bookmarks-file" class="hidden" accept=".html" onchange="importBrowserBookmarks(event)">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Your Mappings</span>
+                    <button onclick="addShortcutRow()" class="text-xs text-blue-400 hover:text-blue-300 font-medium flex items-center gap-1 transition-colors">
+                        <i class="fa-solid fa-plus text-[10px]"></i> Add Mapping
+                    </button>
+                </div>
+
+                <!-- Shortcuts List Dynamic Area -->
+                <div id="shortcuts-container" class="space-y-2 max-h-[250px] overflow-y-auto pr-1">
+                    <!-- Dynamic entries loaded here -->
+                </div>
+            </div>
+
+            <!-- Modal Footer actions -->
+            <div class="px-6 py-4 bg-gray-950/40 border-t border-white/5 flex items-center justify-between">
+                <button id="reset-btn" onclick="restoreDefaults()" class="text-xs text-red-400/80 hover:text-red-400 hover:underline transition-all">
+                    Reset defaults
+                </button>
+                <div class="flex items-center gap-3">
+                    <button onclick="closeModal()" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-medium rounded-xl transition-colors">
+                        Cancel
+                    </button>
+                    <button onclick="saveAllSettings()" class="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium rounded-xl shadow-lg shadow-blue-600/20 transition-all">
+                        Apply Changes
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="help-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md opacity-0 pointer-events-none transition-opacity duration-300" onclick="closeHelpModalOnOuterClick(event)">
+        <div class="glass-panel w-full max-w-md rounded-2xl overflow-hidden shadow-2xl p-6 transform scale-95 transition-transform duration-300 space-y-4">
+            <div class="flex items-center justify-between border-b border-white/5 pb-3">
+                <div class="flex items-center gap-2 text-emerald-400">
+                    <i class="fa-solid fa-circle-question text-lg"></i>
+                    <h3 class="font-semibold text-white">How it works</h3>
+                </div>
+                <button onclick="closeHelpModal()" class="text-gray-400 hover:text-white transition-colors">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-3.5 text-xs text-slate-300 leading-relaxed">
+                <div>
+                    <strong class="text-white block mb-0.5">🚀 Fast Navigation:</strong>
+                    Just type any valid shortcut code you configured (like <code class="px-1 py-0.5 bg-gray-800 text-emerald-400 rounded">yt</code>) and hit <kbd class="px-1 py-0.5 bg-gray-800 text-gray-400">Enter</kbd> to redirect immediately.
+                </div>
+                <div>
+                    <strong class="text-white block mb-0.5">🔗 Dynamic Parameters & Slashes:</strong>
+                    Type a shortcut followed by parameters (e.g., <code class="px-1 py-0.5 bg-gray-800 text-emerald-400 rounded">gh microsoft/vscode</code> or <code class="px-1 py-0.5 bg-gray-800 text-emerald-400 rounded">g clean architecture</code>). Paths are joined with slashes, queries append safely to parameters, and hashes keep routing intact!
+                </div>
+                <div>
+                    <strong class="text-white block mb-0.5">⭐ Importing Browser Bookmarks:</strong>
+                    Export your bookmarks from Chrome/Firefox/Safari as an HTML file. Open <strong class="text-blue-400 font-medium">Configurations</strong>, click <strong class="text-emerald-400 font-medium">Import Bookmarks</strong>, select the file, and edit the generated codes before saving!
+                </div>
+                <div>
+                    <strong class="text-white block mb-0.5">🔍 Web Searching:</strong>
+                    If you type anything that is not linked to a shortcode, hitting <kbd class="px-1 py-0.5 bg-gray-800 text-gray-400">Enter</kbd> launches a search instantly on your designated search engine.
+                </div>
+                <div>
+                    <strong class="text-white block mb-0.5">⚙️ Settings Command:</strong>
+                    Typing <code class="px-1 py-0.5 bg-gray-800 text-blue-400 rounded">settings</code> on the blank screen and hitting <kbd class="px-1 py-0.5 bg-gray-800 text-gray-400">Enter</kbd> triggers the config panel.
+                </div>
+                <div class="pt-2 border-t border-white/5 flex items-center justify-between text-[11px] text-gray-500">
+                    <span>Developer Utilities Ready</span>
+                    <span>v1.4.0</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed top-6 right-6 z-50 bg-gray-900 border border-white/10 text-white text-xs px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 translate-y-[-100px] opacity-0 transition-all duration-300 pointer-events-none">
+        <i id="toast-icon" class="fa-solid fa-circle-info text-blue-400"></i>
+        <span id="toast-message"></span>
+    </div>
+
+    <script>
+        const hiddenInput = document.getElementById('hidden-input');
+        const displayText = document.getElementById('display-text');
+        const feedbackDisplay = document.getElementById('feedback-display');
+        const suggestionTip = document.getElementById('suggestion-tip');
+        const settingsModal = document.getElementById('settings-modal');
+        const helpModal = document.getElementById('help-modal');
+        const shortcutsContainer = document.getElementById('shortcuts-container');
+        const searchEngineSelect = document.getElementById('search-engine-select');
+
+        // Defaults
+        const defaultShortcuts = {
+            "g": "https://www.google.com/search?q=",
+            "yt": "https://www.youtube.com",
+            "gh": "https://github.com",
+            "rd": "https://reddit.com",
+            "gm": "https://mail.google.com"
+        };
+        const defaultSearchEngine = "https://www.google.com/search?q=";
+
+        // Active State
+        let currentShortcuts = JSON.parse(localStorage.getItem('launcher_shortcuts')) || defaultShortcuts;
+        let activeSearchEngine = localStorage.getItem('launcher_engine') || defaultSearchEngine;
+        let resetConfirmActive = false;
+
+        function focusInput() {
+            // Do not force focus input if any modal overlay is active
+            if (isModalOpen(settingsModal) || isModalOpen(helpModal)) return;
+            hiddenInput.focus();
+        }
+
+        function isModalOpen(modalElement) {
+            return modalElement.classList.contains('opacity-100');
+        }
+
+        // Maintain constant focus on body action
+        document.addEventListener('click', () => {
+            setTimeout(focusInput, 10);
+        });
+
+        // Advanced URL assembler that parses parameters, SPA hashes, query parameters, or replacements
+        function buildTargetUrl(baseUrl, args) {
+            if (!args) return baseUrl;
+
+            // Normalize base URL with absolute protocol to safely parse it
+            let absoluteUrl = baseUrl.trim();
+            if (!/^https?:\/\//i.test(absoluteUrl)) {
+                absoluteUrl = 'https://' + absoluteUrl;
+            }
+
+            // 1. Dynamic Parameter Placeholder (%s replacement takes ultimate precedence)
+            if (absoluteUrl.includes('%s')) {
+                return absoluteUrl.replace('%s', encodeURIComponent(args));
+            }
+
+            try {
+                const parsed = new URL(absoluteUrl);
+
+                // 2. Hash-based Single Page Applications (e.g. app.com/#/dashboard)
+                if (parsed.hash) {
+                    let hash = parsed.hash;
+                    if (/[?&=]$/.test(hash)) {
+                        hash += encodeURIComponent(args);
+                    } else if (hash.includes('?')) {
+                        // Append as an additional parameters string within hash route
+                        hash += '&q=' + encodeURIComponent(args);
+                    } else {
+                        // Append as standard directory path routing within hash
+                        const separator = hash.endsWith('/') ? '' : '/';
+                        hash += separator + encodeURIComponent(args).replace(/%2F/gi, '/');
+                    }
+                    parsed.hash = hash;
+                    return parsed.toString();
+                }
+
+                // 3. Web Search Query structures (URLs ending in ?, &, or =)
+                const endsWithConnector = /[?&=]$/.test(absoluteUrl);
+                if (endsWithConnector) {
+                    return absoluteUrl + encodeURIComponent(args);
+                }
+
+                // 4. Pre-existing query parameters without trailing connectors (e.g. example.com/search?cat=tech)
+                const hasQuerySymbol = absoluteUrl.includes('?');
+                if (hasQuerySymbol) {
+                    const params = new URLSearchParams(parsed.search);
+                    params.append('q', args); // Append as standard search parameter
+                    parsed.search = params.toString();
+                    return parsed.toString();
+                }
+
+                // 5. Standard path appending (e.g., wikipedia.org/wiki or google.com)
+                let pathname = parsed.pathname;
+                const separator = pathname.endsWith('/') ? '' : '/';
+                // Encode everything but keep slashes typed in the parameter clean
+                const encodedArgs = encodeURIComponent(args).replace(/%2F/gi, '/');
+                parsed.pathname = pathname + separator + encodedArgs;
+                return parsed.toString();
+
+            } catch (e) {
+                // Highly robust fallback string concatenations for broken syntax URLs
+                const separator = absoluteUrl.endsWith('/') ? '' : '/';
+                const hasQuery = absoluteUrl.includes('?');
+                if (hasQuery) {
+                    const connector = /[?&=]$/.test(absoluteUrl) ? '' : '&q=';
+                    return absoluteUrl + connector + encodeURIComponent(args);
+                }
+                return absoluteUrl + separator + encodeURIComponent(args).replace(/%2F/gi, '/');
+            }
+        }
+
+        // Event: Keyboard interaction capture
+        hiddenInput.addEventListener('input', (e) => {
+            const val = e.target.value;
+            displayText.textContent = val;
+
+            // Update user guidance line text dynamics
+            if (val.trim() === '') {
+                feedbackDisplay.textContent = "Type anything to begin";
+                feedbackDisplay.classList.remove('text-blue-400', 'text-emerald-400');
+                feedbackDisplay.classList.add('text-gray-500');
+                suggestionTip.classList.add('opacity-0');
+            } else {
+                const parts = val.trim().split(/\s+/);
+                const command = parts[0].toLowerCase();
+                const args = parts.slice(1).join(' ');
+                
+                if (command === 'settings') {
+                    feedbackDisplay.textContent = "Configure System Shortcut Engine";
+                    feedbackDisplay.classList.remove('text-gray-500', 'text-emerald-400');
+                    feedbackDisplay.classList.add('text-blue-400');
+                    suggestionTip.classList.add('opacity-0');
+                } else if (currentShortcuts[command]) {
+                    feedbackDisplay.textContent = args ? "Shortcode match with dynamic parameter" : "Known Shortcode Match";
+                    feedbackDisplay.classList.remove('text-gray-500', 'text-blue-400');
+                    feedbackDisplay.classList.add('text-emerald-400');
+                    
+                    // Show helpful dynamic redirection preview
+                    const computedUrl = buildTargetUrl(currentShortcuts[command], args);
+                    suggestionTip.innerHTML = `<i class="fa-solid fa-right-long"></i> Redirects directly to: <span class="text-emerald-400 font-mono">${cleanDisplayUrl(computedUrl)}</span>`;
+                    suggestionTip.classList.remove('opacity-0');
+                } else {
+                    feedbackDisplay.textContent = "Execute Web Search Query";
+                    feedbackDisplay.classList.remove('text-blue-400', 'text-emerald-400');
+                    feedbackDisplay.classList.add('text-gray-500');
+                    suggestionTip.classList.add('opacity-0');
+                }
+            }
+        });
+
+        // Quick URL clean visual renderer
+        function cleanDisplayUrl(url) {
+            try {
+                let clean = url.replace(/^(https?:\/\/)?(www\.)?/, '');
+                if (clean.length > 45) {
+                    return clean.substring(0, 42) + '...';
+                }
+                return clean;
+            } catch(e) {
+                return url;
+            }
+        }
+
+        // Action routing controller
+        hiddenInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const rawVal = hiddenInput.value.trim();
+                if (rawVal === '') return;
+
+                const parts = rawVal.split(/\s+/);
+                const command = parts[0].toLowerCase();
+                const args = parts.slice(1).join(' ');
+
+                // Empty visual elements
+                hiddenInput.value = '';
+                displayText.textContent = '';
+                feedbackDisplay.textContent = 'Type anything to begin';
+                feedbackDisplay.className = "mb-4 h-6 text-sm text-gray-500 font-medium tracking-widest uppercase transition-opacity";
+                suggestionTip.classList.add('opacity-0');
+
+                if (command === 'settings') {
+                    openModal();
+                } else if (currentShortcuts[command]) {
+                    let targetUrl = buildTargetUrl(currentShortcuts[command], args);
+                    if (!/^https?:\/\//i.test(targetUrl)) {
+                        targetUrl = 'https://' + targetUrl;
+                    }
+                    window.location.href = targetUrl;
+                } else {
+                    // Fallback to configurable default search engine query
+                    window.location.href = activeSearchEngine + encodeURIComponent(rawVal);
+                }
+            }
+        });
+
+        // Global hotkeys (Shift + S to open configurations)
+        document.addEventListener('keydown', (e) => {
+            if (e.shiftKey && (e.key === 'S' || e.key === 's')) {
+                // Prevent typing S in input if capturing settings trigger
+                if (!isModalOpen(settingsModal)) {
+                    e.preventDefault();
+                    openModal();
+                }
+            }
+        });
+
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            const toastIcon = document.getElementById('toast-icon');
+
+            toastMsg.textContent = message;
+
+            if (type === 'success') {
+                toastIcon.className = "fa-solid fa-circle-check text-emerald-400";
+            } else if (type === 'error') {
+                toastIcon.className = "fa-solid fa-circle-exclamation text-rose-500";
+            } else {
+                toastIcon.className = "fa-solid fa-circle-info text-blue-400";
+            }
+
+            // Animate In
+            toast.classList.remove('translate-y-[-100px]', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            setTimeout(() => {
+                // Animate Out
+                toast.classList.add('translate-y-[-100px]', 'opacity-0');
+                toast.classList.remove('translate-y-0', 'opacity-100');
+            }, 3000);
+        }
+
+        function addShortcutRow(code = '', url = '') {
+            const container = document.getElementById('shortcuts-container');
+            const rowId = 'row-' + Math.random().toString(36).substr(2, 9);
+            
+            const div = document.createElement('div');
+            div.id = rowId;
+            div.className = "flex items-center gap-3 bg-gray-950/40 p-2.5 rounded-xl border border-white/5 hover:border-white/10 transition-all";
+            div.innerHTML = `
+                <div class="relative w-1/4">
+                    <span class="absolute inset-y-0 left-3 flex items-center text-gray-500 text-[10px] font-bold uppercase pointer-events-none">Code</span>
+                    <input type="text" value="${code}" class="shortcut-key-input w-full bg-gray-900 border border-white/5 rounded-lg pl-12 pr-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500/80 uppercase font-mono tracking-wide" placeholder="E.G. YT" autocomplete="off" autocapitalize="none">
+                </div>
+                <div class="relative flex-1">
+                    <span class="absolute inset-y-0 left-3 flex items-center text-gray-500 text-[10px] font-bold uppercase pointer-events-none">Link</span>
+                    <input type="text" value="${url}" class="shortcut-val-input w-full bg-gray-900 border border-white/5 rounded-lg pl-12 pr-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500/80" placeholder="e.g. youtube.com" autocomplete="off">
+                </div>
+                <button onclick="removeShortcutRow('${rowId}')" class="text-gray-500 hover:text-rose-400 hover:bg-rose-500/10 p-2 rounded-lg transition-all" title="Delete binding">
+                    <i class="fa-solid fa-trash-can text-xs"></i>
+                </button>
+            `;
+            container.appendChild(div);
+            // Auto scroll to bottom
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function removeShortcutRow(rowId) {
+            const row = document.getElementById(rowId);
+            if (row) {
+                row.remove();
+            }
+        }
+
+        // Open settings Modal UI
+        function openModal(e) {
+            if (e) e.stopPropagation();
+            
+            // Populating active configs
+            shortcutsContainer.innerHTML = '';
+            Object.entries(currentShortcuts).forEach(([code, url]) => {
+                addShortcutRow(code, url);
+            });
+
+            if (Object.keys(currentShortcuts).length === 0) {
+                addShortcutRow();
+            }
+
+            // Sync engine choice selectors
+            searchEngineSelect.value = activeSearchEngine;
+
+            settingsModal.classList.remove('pointer-events-none', 'opacity-0');
+            settingsModal.classList.add('opacity-100');
+            settingsModal.querySelector('.glass-panel').classList.remove('scale-95');
+            settingsModal.querySelector('.glass-panel').classList.add('scale-100');
+        }
+
+        function closeModal() {
+            settingsModal.classList.add('pointer-events-none', 'opacity-0');
+            settingsModal.classList.remove('opacity-100');
+            settingsModal.querySelector('.glass-panel').classList.add('scale-95');
+            settingsModal.querySelector('.glass-panel').classList.remove('scale-100');
+            setTimeout(focusInput, 100);
+        }
+
+        function closeModalOnOuterClick(e) {
+            if (e.target === settingsModal) {
+                closeModal();
+            }
+        }
+
+        function restoreDefaults() {
+            const resetBtn = document.getElementById('reset-btn');
+            
+            if (!resetConfirmActive) {
+                resetConfirmActive = true;
+                resetBtn.textContent = "Confirm reset? (Click again)";
+                resetBtn.classList.add('text-rose-500', 'font-semibold');
+                
+                // Clear state after short timeout if not confirmed
+                setTimeout(() => {
+                    resetConfirmActive = false;
+                    resetBtn.textContent = "Reset defaults";
+                    resetBtn.classList.remove('text-rose-500', 'font-semibold');
+                    resetBtn.className = "text-xs text-red-400/80 hover:text-red-400 hover:underline transition-all";
+                }, 4000);
+            } else {
+                currentShortcuts = { ...defaultShortcuts };
+                activeSearchEngine = defaultSearchEngine;
+                localStorage.setItem('launcher_shortcuts', JSON.stringify(currentShortcuts));
+                localStorage.setItem('launcher_engine', activeSearchEngine);
+                
+                openModal();
+                showToast("Shortcuts reverted to defaults!", "success");
+                
+                resetConfirmActive = false;
+                resetBtn.textContent = "Reset defaults";
+                resetBtn.className = "text-xs text-red-400/80 hover:text-red-400 hover:underline transition-all";
+            }
+        }
+
+        function saveAllSettings() {
+            const container = document.getElementById('shortcuts-container');
+            const keyInputs = container.getElementsByClassName('shortcut-key-input');
+            const valInputs = container.getElementsByClassName('shortcut-val-input');
+            
+            const updatedShortcuts = {};
+
+            for (let i = 0; i < keyInputs.length; i++) {
+                const code = keyInputs[i].value.trim().toLowerCase();
+                const url = valInputs[i].value.trim();
+
+                if (code && url) {
+                    updatedShortcuts[code] = url;
+                }
+            }
+
+            currentShortcuts = updatedShortcuts;
+            activeSearchEngine = searchEngineSelect.value;
+
+            localStorage.setItem('launcher_shortcuts', JSON.stringify(currentShortcuts));
+            localStorage.setItem('launcher_engine', activeSearchEngine);
+
+            showToast("Settings saved successfully!", "success");
+            closeModal();
+        }
+
+        function exportShortcuts() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(currentShortcuts, null, 2));
+            const dlAnchor = document.createElement('a');
+            dlAnchor.setAttribute("href", dataStr);
+            dlAnchor.setAttribute("download", "launcher_shortcuts_backup.json");
+            document.body.appendChild(dlAnchor);
+            dlAnchor.click();
+            dlAnchor.remove();
+            showToast("Backup exported successfully!", "success");
+        }
+
+        function importShortcuts(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    const parsedData = JSON.parse(evt.target.result);
+                    if (parsedData && typeof parsedData === 'object' && !Array.isArray(parsedData)) {
+                        currentShortcuts = parsedData;
+                        localStorage.setItem('launcher_shortcuts', JSON.stringify(currentShortcuts));
+                        
+                        // Re-initialize lists in view
+                        openModal();
+                        showToast("Shortcuts imported successfully!", "success");
+                    } else {
+                        throw new Error("Invalid structure.");
+                    }
+                } catch(err) {
+                    showToast("Failed to parse JSON backup. Format invalid.", "error");
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = ''; // Reset input target file element
+        }
+
+        function importBrowserBookmarks(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    const htmlText = evt.target.result;
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(htmlText, 'text/html');
+                    const links = doc.querySelectorAll('a');
+                    
+                    if (links.length === 0) {
+                        showToast("No bookmarks detected inside HTML file structure.", "error");
+                        return;
+                    }
+
+                    // Scan current configuration rows to maintain uniqueness
+                    const container = document.getElementById('shortcuts-container');
+                    const keyInputs = container.getElementsByClassName('shortcut-key-input');
+                    const activeCodes = new Set();
+                    for (let input of keyInputs) {
+                        const cleanCode = input.value.trim().toLowerCase();
+                        if (cleanCode) activeCodes.add(cleanCode);
+                    }
+
+                    let parsedCount = 0;
+                    links.forEach(link => {
+                        const href = link.getAttribute('href');
+                        const rawTitle = link.textContent.trim();
+                        
+                        if (href && href.startsWith('http')) {
+                            // Extract clean, custom-suited default shortcodes
+                            let baseCode = rawTitle.toLowerCase()
+                                .replace(/[^a-z0-9]/g, '') // Keep alphanumerics
+                                .substring(0, 5); // Shortcode length limitation
+
+                            if (!baseCode) {
+                                try {
+                                    const hostname = new URL(href).hostname;
+                                    baseCode = hostname.replace('www.', '').split('.')[0].substring(0, 5);
+                                } catch (err) {
+                                    baseCode = 'link';
+                                }
+                            }
+
+                            // Dynamic collision avoidance
+                            let code = baseCode;
+                            let increment = 1;
+                            while (activeCodes.has(code)) {
+                                code = baseCode.substring(0, 4) + increment;
+                                increment++;
+                            }
+
+                            activeCodes.add(code);
+                            addShortcutRow(code, href);
+                            parsedCount++;
+                        }
+                    });
+
+                    showToast(`Parsed ${parsedCount} bookmarks! Click "Apply Changes" to save.`, "success");
+                } catch (err) {
+                    showToast("Error reading bookmarks file template.", "error");
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = ''; // Reset file input
+        }
+
+        function showGeneralHelp(e) {
+            if (e) e.stopPropagation();
+            helpModal.classList.remove('pointer-events-none', 'opacity-0');
+            helpModal.classList.add('opacity-100');
+            helpModal.querySelector('.glass-panel').classList.remove('scale-95');
+            helpModal.querySelector('.glass-panel').classList.add('scale-100');
+        }
+
+        function closeHelpModal() {
+            helpModal.classList.add('pointer-events-none', 'opacity-0');
+            helpModal.classList.remove('opacity-100');
+            helpModal.querySelector('.glass-panel').classList.add('scale-95');
+            helpModal.querySelector('.glass-panel').classList.remove('scale-100');
+            setTimeout(focusInput, 100);
+        }
+
+        // Close help modal on backdrop clicks
+        function closeHelpModalOnOuterClick(e) {
+            if (e.target === helpModal) {
+                closeHelpModal();
+            }
+        }
+
+        // Initialization trigger
+        window.onload = function() {
+            focusInput();
+        };
+    </script>
+</body>
+</html>
